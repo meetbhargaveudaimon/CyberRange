@@ -1,0 +1,97 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Colour tokens as space-separated RGB so Tailwind can apply opacity.
+   Light accent is darker than dark accent so both pass contrast on their surfaces. */
+:root {
+  --c-bg: 245 244 251;
+  --c-surface: 255 255 255;
+  --c-surface2: 236 233 250;
+  --c-ink: 21 18 46;
+  --c-muted: 93 89 125;
+  --c-accent: 90 62 230;
+  --c-success: 5 108 80;
+  --c-warning: 148 82 0;
+  --c-danger: 205 36 76;
+  --c-ember: 166 50 4;
+  --c-line: 222 218 240;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --c-bg: 21 18 46;
+  --c-surface: 31 27 66;
+  --c-surface2: 43 38 86;
+  --c-ink: 244 242 255;
+  --c-muted: 178 173 212;
+  --c-accent: 152 133 255;
+  --c-success: 56 214 170;
+  --c-warning: 255 196 61;
+  --c-danger: 255 107 134;
+  --c-ember: 255 142 80;
+  --c-line: 56 50 106;
+  color-scheme: dark;
+}
+
+html { scroll-behavior: smooth; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .skeleton, .anim-pop, .anim-flame, .anim-rise { animation: none !important; }
+}
+
+@layer base {
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible,
+  select:focus-visible {
+    outline: 2px solid rgb(var(--c-accent));
+    outline-offset: 2px;
+  }
+  h1, h2, h3 { @apply font-display; letter-spacing: -0.01em; }
+}
+
+html, body, #root { height: 100%; }
+
+body {
+  @apply bg-bg text-ink font-sans antialiased;
+  font-size: 15px;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  /* Chunky "pressable" primary button: a solid lower edge that squashes on press. */
+  .btn-primary {
+    @apply btn bg-accent text-white;
+    box-shadow: 0 3px 0 rgb(var(--c-ink) / 0.35);
+  }
+  .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+  .btn-primary:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgb(var(--c-ink) / 0.35); }
+  :root[data-theme='dark'] .btn-primary { @apply text-bg; box-shadow: 0 3px 0 rgb(0 0 0 / 0.45); }
+  .btn-secondary { @apply btn border border-line bg-surface text-ink hover:bg-surface2; }
+  .input {
+    @apply w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent;
+  }
+  .card { @apply rounded-2xl border border-line bg-surface p-5; }
+  .card-hover { @apply transition hover:-translate-y-0.5 hover:border-accent/60; }
+  .chip { @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-sm font-semibold; }
+}
+
+/* Motion that answers an action: XP pops, level-up rises, streak flame flickers once on load. */
+@keyframes pop { 0% { transform: scale(.6); opacity: 0 } 60% { transform: scale(1.12) } 100% { transform: scale(1); opacity: 1 } }
+@keyframes rise { from { transform: translateY(14px); opacity: 0 } to { transform: translateY(0); opacity: 1 } }
+@keyframes flame { 0%,100% { transform: scale(1) rotate(0) } 30% { transform: scale(1.12) rotate(-4deg) } 60% { transform: scale(.96) rotate(3deg) } }
+.anim-pop { animation: pop .45s cubic-bezier(.2,.9,.3,1.2) both; }
+.anim-rise { animation: rise .35s ease-out both; }
+.anim-flame { animation: flame 1.2s ease-in-out 1; }
+
+@keyframes shimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }
+.skeleton {
+  background: linear-gradient(90deg, rgb(var(--c-surface2)) 25%, rgb(var(--c-line)) 50%, rgb(var(--c-surface2)) 75%);
+  background-size: 800px 100%;
+  animation: shimmer 1.4s infinite linear;
+  border-radius: 8px;
+}

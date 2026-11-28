@@ -1,0 +1,22 @@
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: cyberrange-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cyberrange
+      POSTGRES_USER: cyberrange_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - cyberrange_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cyberrange_user -d cyberrange"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  cyberrange_postgres_data:

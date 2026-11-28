@@ -1,0 +1,131 @@
+import { Link } from 'react-router-dom';
+import { ArrowRight, Check, Circle, Flame } from 'lucide-react';
+import { ProgressBar, SkillIndicator, PageHeader } from '../components/ui';
+import { DailyGoal, RankBadge, WeekRow, XpTag } from '../components/game';
+import { user, skillGroups } from '../data/mock';
+import { resolveRoadmap, flatModules, nextUp, overallProgress } from '../lib/progress';
+import { useGame } from '../context/game';
+import { levelFor, nextRank, rankFor } from '../lib/game';
+import { BADGES, isEarned } from '../lib/badges';
+
+export default function Dashboard() {
+  const g = useGame();
+  const lv = levelFor(g.xp);
+  const rank = rankFor(lv.level);
+  const upcoming = nextRank(lv.level);
+  const map = resolveRoadmap(g.done);
+  const modules = flatModules(map);
+  const done = modules.filter((m) => m.status === 'Completed').length;
+  const next = nextUp(map);
+  const atRisk = g.todayXp === 0 && g.streak > 0;
+
+  const quests = [
+    ...(next ? [{ id: next.completesWith!, label: `${next.completesWith!.startsWith('lab:') ? 'Complete the lab' : 'Finish'} “${next.title}”`, xp: next.xp ?? 40, to: next.to!, done: false }] : []),
+    { id: 'flag:c2', label: 'Capture the Port Detective flag', xp: 75, to: '/app/ctf', done: g.solved.includes('c2') },
+    ...(next?.completesWith !== 'lab:linux-basics' ? [{ id: 'lab:linux-basics', label: 'Complete the Linux Basics lab', xp: 80, to: '/app/labs/linux-basics', done: g.done.includes('lab:linux-basics') }] : []),
+  ];
+
+  // Badges you are closest to earning: motivates the next action better than a list of what you already have.
+  const close = BADGES.filter((b) => !isEarned(b, g)).map((b) => ({ b, p: b.progress(g) }))
+    .sort((a, c) => c.p.have / c.p.need - a.p.have / a.p.need).slice(0, 3);
+
+  return (
+    <>
+      <PageHeader
+        title={`Hey ${user.name}, ready for today?`}
+        subtitle={atRisk ? `Your ${g.streak}-day streak is waiting. Earn any XP today to keep it.` : 'Streak safe for today. Anything more is a bonus.'}
+      />
+
+      <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
+        {/* One dominant action. */}
+        <section aria-labelledby="next-h" className="relative overflow-hidden rounded-3xl bg-accent p-6 text-white shadow-[0_6px_0_rgb(var(--c-ink)/0.25)] dark:text-bg md:p-8">
+          <svg aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-64 w-64 opacity-15" viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <circle cx="50" cy="50" r="46" /><circle cx="50" cy="50" r="32" /><circle cx="50" cy="50" r="18" /><path d="M50 4v92M4 50h92" />
+          </svg>
+          {next ? (<>
+            <p className="text-sm font-semibold opacity-90">{next.path} · up next</p>
+            <h2 id="next-h" className="mt-1 max-w-xl text-3xl font-extrabold md:text-4xl">{next.title}</h2>
+            <p className="mt-2 max-w-xl opacity-90">{next.objectives[0]}.</p>
+            <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+              <span className="rounded-full bg-white/20 px-3 py-1 font-semibold dark:bg-black/15">Beginner</span>
+              <span>About {next.minutes ?? 25} min</span>
+              <span className="rounded-full bg-white px-3 py-1 font-bold text-ember dark:bg-bg">+{next.xp ?? 40} XP</span>
+            </div>
+            <Link to={next.to!} className="mt-6 inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 font-bold text-accent shadow-[0_3px_0_rgb(0_0_0/0.25)] transition hover:brightness-95 active:translate-y-0.5 dark:bg-bg dark:text-accent">
+              {next.to!.includes('labs') ? 'Open lab' : 'Continue lesson'} <ArrowRight size={18} aria-hidden />
+            </Link>
+          </>) : (<>
+            <h2 id="next-h" className="text-3xl font-extrabold md:text-4xl">You have finished everything available</h2>
+            <p className="mt-2 max-w-xl opacity-90">New modules are on the way. Meanwhile, hunt flags in the CTF Arena.</p>
+            <Link to="/app/ctf" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 font-bold text-accent dark:bg-bg">Open the CTF Arena <ArrowRight size={18} aria-hidden /></Link>
+          </>)}
+        </section>
+
+        {/* Rank + streak in one card: the two things learners check most. */}
+        <section className="card flex flex-col gap-5" aria-label="Your progress">
+          <div className="flex items-center gap-4">
+            <RankBadge xp={g.xp} size={96} />
+            <div className="min-w-0">
+              <p className="font-display text-2xl font-extrabold leading-tight">{rank.name}</p>
+              <p className="text-sm text-muted">Level {lv.level} · {g.xp.toLocaleString()} XP</p>
+              <p className="mt-1 text-xs text-muted">{lv.toNext} XP to level {lv.level + 1}{upcoming && ` · next rank ${upcoming.name} at level ${upcoming.from}`}</p>
+            </div>
+          </div>
+          <div>
+            <div className="mb-3 flex items-center gap-2"><Flame size={20} className="text-ember" fill="currentColor" aria-hidden /><span className="font-display text-xl font-extrabold">{g.streak}-day streak</span>
+              {g.freezes > 0 && <span className="ml-auto text-xs text-muted" title="A freeze saves your streak if you miss a day">{g.freezes} freeze ready</span>}</div>
+            <WeekRow streak={g.streak} todayXp={g.todayXp} />
+          </div>
+          <DailyGoal todayXp={g.todayXp} />
+        </section>
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        <section className="card lg:col-span-2" aria-labelledby="q-h">
+          <h2 id="q-h" className="text-xl font-bold">Today’s quests</h2>
+          <p className="text-sm text-muted">Finish any of these to reach your daily goal.</p>
+          <ul className="mt-4 space-y-2">
+            {quests.map((q) => (
+              <li key={q.id}>
+                <Link to={q.to} className={`flex items-center gap-3 rounded-xl border border-line p-3 transition hover:border-accent/60 ${q.done ? 'bg-surface2' : ''}`}>
+                  {q.done ? <Check size={20} className="text-success" aria-hidden /> : <Circle size={20} className="text-muted" aria-hidden />}
+                  <span className={`flex-1 font-medium ${q.done ? 'line-through' : ''}`}>{q.label}<span className="sr-only">{q.done ? ' (completed)' : ''}</span></span>
+                  <XpTag amount={q.xp} />
+                </Link>
+              </li>))}
+          </ul>
+        </section>
+
+        <section className="card" aria-labelledby="b-h">
+          <h2 id="b-h" className="text-xl font-bold">Almost unlocked</h2>
+          <ul className="mt-4 space-y-4">
+            {close.map(({ b, p }) => (
+              <li key={b.id}>
+                <div className="flex justify-between text-sm"><span className="font-semibold">{b.title}</span><span className="text-muted">{Math.min(p.have, p.need)}/{p.need}</span></div>
+                <p className="text-xs text-muted">{b.text}</p>
+                <div className="mt-1.5"><ProgressBar name={`${b.title} progress`} value={Math.round((Math.min(p.have, p.need) / p.need) * 100)} /></div>
+              </li>))}
+          </ul>
+          <Link to="/app/achievements" className="mt-4 inline-block text-sm font-semibold text-accent">See all badges</Link>
+        </section>
+      </div>
+
+      <div className="mt-4">
+        <section className="card">
+          <h2 className="text-xl font-bold">Learning and skills</h2>
+          <div className="mt-4 grid gap-5 sm:grid-cols-2">
+            <div>
+              <p className="mb-2 text-sm font-medium">Path progress <span className="text-muted">(what you've completed)</span></p>
+              <ProgressBar value={overallProgress(map)} label={`${done} of ${modules.length} modules completed`} />
+            </div>
+            <div>
+              <p className="mb-2 text-sm font-medium">Skills <span className="text-muted">(what you've shown)</span></p>
+              <div className="space-y-2">{skillGroups.slice(0, 3).map((s) => (
+                <div key={s.category}><p className="text-xs">{s.category}</p><SkillIndicator level={s.skills[0].level} /></div>))}</div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </>
+  );
+}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Flame, Zap, Check } from 'lucide-react';
-import { levelFor, rankFor, DAILY_GOAL } from '../lib/game';
+import { levelFor, rankFor, goalMessage, DAILY_GOAL } from '../lib/game';
 
 /* Rank colours come from theme tokens so they work in both themes. */
 const RANK_COLOR: Record<string, string> = {
@@ -80,19 +81,41 @@ export function WeekRow({ streak, todayXp }: { streak: number; todayXp: number }
   );
 }
 
-export function DailyGoal({ todayXp }: { todayXp: number }) {
-  const pct = Math.min(100, Math.round((todayXp / DAILY_GOAL) * 100));
-  const done = todayXp >= DAILY_GOAL;
+export interface GoalSuggestion { label: string; to: string; xp: number }
+
+/** Daily XP goal: the bar, the numbers, one sentence on what is left, and the quickest way to finish it. */
+export function DailyGoal({ todayXp, streak, goal = DAILY_GOAL, suggestion }: { todayXp: number; streak: number; goal?: number; suggestion?: GoalSuggestion }) {
+  const pct = Math.min(100, Math.round((todayXp / goal) * 100));
+  const done = todayXp >= goal;
   return (
     <div>
-      <div className="flex items-center justify-between text-sm">
+      <div className="flex items-baseline justify-between">
         <span className="font-semibold">Daily goal</span>
-        <span className={done ? 'flex items-center gap-1 font-semibold text-success' : 'text-muted'}>
-          {done ? <><Check size={14} aria-hidden /> Done</> : `${todayXp} / ${DAILY_GOAL} XP`}
+        <span className={`font-display text-lg font-extrabold ${done ? 'text-success' : ''}`}>
+          {done && <Check size={16} className="mr-1 inline" aria-hidden />}{Math.min(todayXp, 9999)}<span className="text-sm font-semibold text-muted"> / {goal} XP</span>
         </span>
       </div>
-      <div className="mt-2 h-3 overflow-hidden rounded-full bg-surface2" role="progressbar" aria-label="Daily goal" aria-valuenow={Math.min(todayXp, DAILY_GOAL)} aria-valuemin={0} aria-valuemax={DAILY_GOAL}>
+      <div className="mt-2 h-3 overflow-hidden rounded-full bg-surface2" role="progressbar" aria-label="Daily XP goal" aria-valuenow={Math.min(todayXp, goal)} aria-valuemin={0} aria-valuemax={goal} aria-valuetext={`${todayXp} of ${goal} XP`}>
         <div className={`h-full rounded-full transition-all duration-700 ${done ? 'bg-success' : 'bg-ember'}`} style={{ width: `${pct}%` }} />
+      </div>
+      <p className="mt-2 text-sm" aria-live="polite">{goalMessage(todayXp, streak, goal)}</p>
+      {!done && suggestion && (
+        <Link to={suggestion.to} className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-accent underline-offset-2 hover:underline">
+          Quickest way: {suggestion.label} (+{suggestion.xp} XP)
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/** "2 of 5 activities completed" with a slim bar. `onAccent` adapts colours for use on the accent hero card. */
+export function StepProgress({ done, total, noun = 'activities', onAccent = false }: { done: number; total: number; noun?: string; onAccent?: boolean }) {
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  return (
+    <div className="max-w-sm">
+      <p className="text-sm font-semibold">{done} of {total} {noun} completed</p>
+      <div className={`mt-1.5 h-2 overflow-hidden rounded-full ${onAccent ? 'bg-white/30 dark:bg-black/20' : 'bg-surface2'}`} role="progressbar" aria-label={`${noun} completed`} aria-valuenow={done} aria-valuemin={0} aria-valuemax={total} aria-valuetext={`${done} of ${total} ${noun} completed`}>
+        <div className={`h-full rounded-full transition-all duration-500 ${onAccent ? 'bg-white dark:bg-bg' : 'bg-accent'}`} style={{ width: `${pct}%` }} />
       </div>
     </div>
   );

@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, ShieldCheck, Loader2 } from 'lucide-react';
+import { ApiError } from '../api/errors';
+import { useAuth } from '../context/auth';
+import { useToast } from '../context/toast';
 
 function PasswordField({ id, label, value, onChange, error }: { id: string; label: string; value: string; onChange: (v: string) => void; error?: string }) {
   const [show, setShow] = useState(false);
@@ -30,29 +33,50 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
+/** A form-level message for failures that do not belong to one field. */
+function FormError({ message }: { message: string }) {
+  return <p role="alert" className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">{message}</p>;
+}
+
+/** Backend field names (full_name, password) to this form's field names. */
+const FIELD_MAP: Record<string, string> = { full_name: 'name', email: 'email', password: 'pw' };
+
 const emailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
 export function Login() {
   const nav = useNavigate();
+  const location = useLocation();
+  const { login } = useAuth();
+  const [formError, setFormError] = useState('');
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     const er: Record<string, string> = {};
     if (!emailOk(email)) er.email = 'Enter a valid email address.';
     if (!pw) er.pw = 'Enter your password.';
     setErrs(er);
+    setFormError('');
     if (Object.keys(er).length) return;
     setLoading(true);
-    setTimeout(() => nav('/app'), 700); // TODO: replace with POST /auth/login
+    try {
+      await login(email, pw);
+      // Return to the page the learner was heading to, otherwise the dashboard.
+      const from = (location.state as { from?: string } | null)?.from;
+      nav(from && from.startsWith('/app') ? from : '/app', { replace: true });
+    } catch (err) {
+      setFormError(err instanceof ApiError ? err.userMessage : 'Something went wrong. Please try again.');
+      setLoading(false);
+    }
   };
 
   return (
     <Shell title="Sign in">
       <form onSubmit={submit} className="space-y-4" noValidate>
+        {formError && <FormError message={formError} />}
         <div>
           <label htmlFor="email" className="mb-1 block text-sm font-medium">Email</label>
           <input id="email" type="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!errs.email} />
@@ -68,12 +92,15 @@ export function Login() {
 
 export function Register() {
   const nav = useNavigate();
+  const { register } = useAuth();
+  const toast = useToast();
+  const [formError, setFormError] = useState('');
   const [f, setF] = useState({ name: '', email: '', pw: '', pw2: '', terms: false });
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const set = (k: string) => (v: string | boolean) => setF((s) => ({ ...s, [k]: v }));
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     const er: Record<string, string> = {};
     if (f.name.trim().length < 2) er.name = 'Enter your full name.';
@@ -82,14 +109,35 @@ export function Register() {
     if (f.pw2 !== f.pw) er.pw2 = 'Passwords do not match.';
     if (!f.terms) er.terms = 'Please accept the terms to continue.';
     setErrs(er);
+    setFormError('');
     if (Object.keys(er).length) return;
     setLoading(true);
-    setTimeout(() => nav('/onboarding'), 700); // TODO: POST /auth/register
+    try {
+      const result = await register({ full_name: f.name, email: f.email, password: f.pw });
+      if (result.status === 'signed_in') {
+        nav('/onboarding', { replace: true });
+      } else {
+        toast('Account created. Please sign in.', 'success');
+        nav('/login', { replace: true });
+      }
+    } catch (err) {
+      if (err instanceof ApiError && Object.keys(err.fieldErrors).length) {
+        const mapped: Record<string, string> = {};
+        for (const [field, msg] of Object.entries(err.fieldErrors)) mapped[FIELD_MAP[field] ?? field] = msg;
+        setErrs(mapped);
+      } else if (err instanceof ApiError && err.kind === 'conflict') {
+        setErrs({ email: err.userMessage });
+      } else {
+        setFormError(err instanceof ApiError ? err.userMessage : 'Something went wrong. Please try again.');
+      }
+      setLoading(false);
+    }
   };
 
   return (
     <Shell title="Create your account">
       <form onSubmit={submit} className="space-y-4" noValidate>
+        {formError && <FormError message={formError} />}
         <div>
           <label htmlFor="name" className="mb-1 block text-sm font-medium">Full name</label>
           <input id="name" className="input" value={f.name} onChange={(e) => set('name')(e.target.value)} aria-invalid={!!errs.name} />

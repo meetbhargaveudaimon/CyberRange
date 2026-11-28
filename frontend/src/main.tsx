@@ -8,14 +8,17 @@ import App from './App';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { GameProvider } from './context/GameContext';
+import { AuthProvider } from './context/AuthContext';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
       <ToastProvider>
-        <GameProvider>
-          <App />
-        </GameProvider>
+        <AuthProvider>
+          <GameProvider>
+            <App />
+          </GameProvider>
+        </AuthProvider>
       </ToastProvider>
     </ThemeProvider>
   </StrictMode>,

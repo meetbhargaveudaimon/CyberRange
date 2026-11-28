@@ -5,7 +5,7 @@ import { DAILY_GOAL, STREAK_MILESTONES, levelFor, rankFor } from '../lib/game';
 import { BADGES, earnedIds } from '../lib/badges';
 import { RankBadge } from '../components/game';
 
-const KEY = 'cr-game-v1';
+const KEY = 'cr-game-v2';
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const daysBetween = (a: string, b: string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 86400000);
@@ -13,7 +13,7 @@ const daysBetween = (a: string, b: string) => Math.round((new Date(b).getTime() 
 /** Demo learner: a few days into a streak, with yesterday as the last active day. */
 function initial(): GameState {
   const y = new Date(); y.setDate(y.getDate() - 1);
-  return { xp: 340, streak: 4, freezes: 1, todayXp: 0, lastDay: iso(y), solved: ['c1'], hinted: [], done: ['lesson:m1', 'lesson:m2'] };
+  return { xp: 340, streak: 4, freezes: 1, todayXp: 0, lastDay: iso(y), solved: ['c1'], hinted: [], done: ['lesson:m1', 'lesson:m2', 'lesson-part:1'] };
 }
 
 /** On load, apply the day rollover: a missed day spends a streak freeze if there is one, otherwise the streak resets. */

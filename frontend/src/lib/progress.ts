@@ -34,6 +34,12 @@ export const overallProgress = (r: Record<string, ResolvedStage[]>) => {
   return Math.round((mods.filter((m) => m.status === 'Completed').length / mods.length) * 100);
 };
 
+/** How many tracked steps of a module are finished, and which one comes next. */
+export function activityProgress(m: Module, done: string[]) {
+  const acts = m.trackedActivities ?? [];
+  return { done: acts.filter((a) => done.includes(a.key)).length, total: acts.length, next: acts.find((a) => !done.includes(a.key)) };
+}
+
 /** The first unlocked module that has real content, in roadmap order. */
 export const nextUp = (r: Record<string, ResolvedStage[]>) =>
   flatModules(r).find((m) => m.status !== 'Completed' && m.status !== 'Locked' && m.completesWith && m.to);

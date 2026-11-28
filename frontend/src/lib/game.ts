@@ -33,3 +33,12 @@ export function nextRank(level: number): Rank | undefined {
 
 export const DAILY_GOAL = 50;
 export const STREAK_MILESTONES = [3, 7, 14, 30];
+
+/** Short, specific nudge for the daily goal. Keeps to facts: what is left and what it protects. */
+export function goalMessage(todayXp: number, streak: number, goal = DAILY_GOAL): string {
+  const left = goal - todayXp;
+  if (left <= 0) return todayXp > goal ? `Goal reached. Your streak is safe, and you have ${todayXp - goal} bonus XP today.` : 'Goal reached. Your streak is safe.';
+  if (todayXp === 0) return streak > 0 ? `Earn ${goal} XP today to keep your ${streak}-day streak.` : `Earn ${goal} XP today to start a streak.`;
+  if (todayXp * 2 >= goal) return `Almost there. ${left} XP to go.`;
+  return `Good start. ${left} XP to go.`;
+}

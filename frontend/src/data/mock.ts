@@ -34,7 +34,11 @@ export interface Module {
   completesWith?: string;
   /** Where the learner goes to do it. */
   to?: string;
+  /** Steps that can be tracked, in order. Each is complete when its key is in the learner's completed list. */
+  trackedActivities?: TrackedActivity[];
 }
+
+export interface TrackedActivity { label: string; key: string; to: string; cta: string }
 export interface Stage {
   id: string;
   name: string;
@@ -58,8 +62,15 @@ export const roadmap: Record<string, Stage[]> = {
     {
       id: 'f2', name: 'Stage 2 — Networking & Linux', description: 'The two skills every security learner needs.', progress: 35,
       modules: [
-        { id: 'm3', title: 'Introduction to Networking', status: 'In Progress', objectives: ['Explain IP, ports and protocols', 'Describe how DNS and HTTP work'], skills: ['Networking'], prerequisites: ['Operating Systems Basics'], activities: ['Lesson', 'Video', 'Knowledge check'], assessment: 'Quiz (70% to pass)', minutes: 25, xp: 40, completesWith: 'lesson:m3', to: '/app/academy/lesson' },
-        { id: 'm4', title: 'Linux Command Line', status: 'Available', objectives: ['Navigate the file system', 'Use core commands'], skills: ['Linux'], prerequisites: ['Operating Systems Basics'], activities: ['Lesson', 'Lab: Linux Basics'], assessment: 'Practical lab', minutes: 30, xp: 80, completesWith: 'lab:linux-basics', to: '/app/labs/linux-basics' },
+        { id: 'm3', title: 'Introduction to Networking', status: 'In Progress', objectives: ['Explain IP, ports and protocols', 'Describe how DNS and HTTP work'], skills: ['Networking'], prerequisites: ['Operating Systems Basics'], activities: ['Lesson', 'Video', 'Knowledge check'], assessment: 'Quiz (70% to pass)', minutes: 25, xp: 40, completesWith: 'quiz:net-intro', to: '/app/academy/lesson',
+          trackedActivities: [
+            { label: 'What is a network?', key: 'lesson-part:1', to: '/app/academy/lesson', cta: 'Continue lesson' },
+            { label: 'IP addresses and ports', key: 'lesson-part:2', to: '/app/academy/lesson', cta: 'Continue lesson' },
+            { label: 'DNS and HTTP', key: 'lesson-part:3', to: '/app/academy/lesson', cta: 'Continue lesson' },
+            { label: 'Module quiz', key: 'quiz:net-intro', to: '/app/quiz', cta: 'Take the quiz' },
+          ] },
+        { id: 'm4', title: 'Linux Command Line', status: 'Available', objectives: ['Navigate the file system', 'Use core commands'], skills: ['Linux'], prerequisites: ['Operating Systems Basics'], activities: ['Lesson', 'Lab: Linux Basics'], assessment: 'Practical lab', minutes: 30, xp: 80, completesWith: 'lab:linux-basics', to: '/app/labs/linux-basics',
+          trackedActivities: [{ label: 'Lab: Linux Basics', key: 'lab:linux-basics', to: '/app/labs/linux-basics', cta: 'Open lab' }] },
         { id: 'm5', title: 'Network Protocols in Depth', status: 'Locked', objectives: ['Analyse TCP/UDP traffic'], skills: ['Networking'], prerequisites: ['Introduction to Networking'], activities: ['Lesson', 'Lab'], assessment: 'Quiz + lab' },
       ],
     },
@@ -108,17 +119,31 @@ export const challenges: Challenge[] = [
   { id: 'c5', title: 'Read the Signs', category: 'General Security', difficulty: 'Intermediate', points: 125, solved: false, scenario: 'Spot the phishing indicators in a sample email.', hint: 'Check the sender domain.', format: 'CR{...}', flag: 'CR{spoofed_domain}' },
 ];
 
-export const skillGroups: { category: string; skills: { name: string; level: Proficiency; evidence: string; next: string }[] }[] = [
+/** A skill rises when learners demonstrate it: `key` is a completed-activity key or `flag:<challengeId>`. */
+export interface SkillRaise { key: string; to: Proficiency; evidence: string; next: string }
+export interface SkillDef { name: string; level: Proficiency; evidence: string; next: string; raises?: SkillRaise[] }
+
+export const skillGroups: { category: string; skills: SkillDef[] }[] = [
   { category: 'Computer Fundamentals', skills: [
     { name: 'Hardware & OS concepts', level: 'Demonstrated', evidence: 'Quiz: 86%', next: 'Try the OS guided exercise' },
   ] },
   { category: 'Networking', skills: [
-    { name: 'IP & protocols', level: 'Practising', evidence: 'Lesson completed, quiz pending', next: 'Take the Networking quiz' },
+    { name: 'IP & protocols', level: 'Practising', evidence: 'Lesson in progress', next: 'Pass the Networking quiz', raises: [
+      { key: 'quiz:net-intro', to: 'Demonstrated', evidence: 'Networking quiz passed', next: 'Capture the Port Detective flag' },
+      { key: 'flag:c2', to: 'Proficient', evidence: 'Quiz passed and Port Detective flag captured', next: 'Keep practising with harder challenges' },
+    ] },
   ] },
   { category: 'Linux', skills: [
-    { name: 'Command line', level: 'Introduced', evidence: 'No practical evidence yet', next: 'Launch the Linux Basics lab' },
+    { name: 'Command line', level: 'Introduced', evidence: 'No practical evidence yet', next: 'Capture the Hidden in Plain Sight flag', raises: [
+      { key: 'flag:c1', to: 'Practising', evidence: 'Hidden in Plain Sight flag captured', next: 'Complete the Linux Basics lab' },
+      { key: 'lab:linux-basics', to: 'Demonstrated', evidence: 'Linux Basics lab completed', next: 'Keep practising with harder labs' },
+    ] },
   ] },
-  { category: 'Security Fundamentals', skills: [{ name: 'Core concepts', level: 'Not Started', evidence: '—', next: 'Finish Networking first' }] },
+  { category: 'Security Fundamentals', skills: [
+    { name: 'Core concepts', level: 'Not Started', evidence: 'No evidence yet', next: 'Capture the Read the Signs flag', raises: [
+      { key: 'flag:c5', to: 'Introduced', evidence: 'Read the Signs flag captured', next: 'Complete more security challenges' },
+    ] },
+  ] },
   { category: 'Ethical Hacking', skills: [{ name: 'Reconnaissance', level: 'Not Started', evidence: '—', next: 'Unlocks after Foundations' }] },
   { category: 'Defensive Security', skills: [{ name: 'Log analysis', level: 'Not Started', evidence: '—', next: 'Unlocks after Foundations' }] },
 ];

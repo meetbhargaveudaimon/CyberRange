@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import AppLayout from './components/AppLayout';
+import { PublicOnly, RequireAuth } from './components/RouteGuards';
 import Landing from './pages/Landing';
 import { Login, Register } from './pages/Auth';
 import Onboarding from './pages/Onboarding';
@@ -16,10 +17,10 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Landing />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/onboarding" element={<Onboarding />} />
-        <Route path="/app" element={<AppLayout />}>
+        <Route path="/login" element={<PublicOnly><Login /></PublicOnly>} />
+        <Route path="/register" element={<PublicOnly><Register /></PublicOnly>} />
+        <Route path="/onboarding" element={<RequireAuth><Onboarding /></RequireAuth>} />
+        <Route path="/app" element={<RequireAuth><AppLayout /></RequireAuth>}>
           <Route index element={<Dashboard />} />
           <Route path="roadmap" element={<Roadmap />} />
           <Route path="academy" element={<Academy />} />
@@ -35,7 +36,7 @@ export default function App() {
           <Route path="profile" element={<Profile />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="help" element={<Help />} />
-          <Route path="admin" element={<Admin />} />
+          <Route path="admin" element={<RequireAuth roles={['admin']}><Admin /></RequireAuth>} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

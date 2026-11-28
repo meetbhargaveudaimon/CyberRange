@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { NavLink, Outlet, Link } from 'react-router-dom';
+import { NavLink, Outlet, Link, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Map, GraduationCap, FlaskConical, Flag, Target, BarChart3, Trophy, User, Settings, LifeBuoy,
-  ShieldCheck, Menu, PanelLeftClose, PanelLeftOpen, X,
+  ShieldCheck, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X,
 } from 'lucide-react';
 import ThemeSelector from './ThemeSelector';
 import GlobalSearch from './GlobalSearch';
-import { user } from '../data/mock';
+import { useAuth } from '../context/auth';
 import { useGame } from '../context/game';
 import { RankBadge, StreakChip, XpChip } from './game';
 import { levelFor, rankFor } from '../lib/game';
@@ -37,6 +37,11 @@ export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const game = useGame();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const isAdmin = user?.role === 'admin';
+  const initial = (user?.full_name ?? '?').trim()[0]?.toUpperCase() ?? '?';
+  const signOutNow = () => { logout(); navigate('/', { replace: true }); };
   const lv = levelFor(game.xp);
   const rank = rankFor(lv.level);
 
@@ -58,14 +63,14 @@ export default function AppLayout() {
           ))}
         </div>
       ))}
-      {/* TODO: show only when the signed-in user has the admin role (currently always visible for the demo). */}
-      <div className="mt-4 border-t border-line pt-4">
+      {/* Convenience only: the /app/admin route itself is protected by RequireAuth (admin) and the backend. */}
+      {isAdmin && <div className="mt-4 border-t border-line pt-4">
         <NavLink to="/app/admin" onClick={onNavigate} title="Administration" aria-label="Administration"
           className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium ${isActive ? 'bg-accent text-white dark:text-bg' : 'text-muted hover:bg-surface2 hover:text-ink'}`}>
           <ShieldCheck size={18} aria-hidden />
           {!isCollapsed && 'Administration'}
         </NavLink>
-      </div>
+      </div>}
     </nav>
   );
 
@@ -122,9 +127,10 @@ export default function AppLayout() {
             <StreakChip streak={game.streak} todayXp={game.todayXp} />
             <span className="hidden sm:inline-flex"><XpChip xp={game.xp} /></span>
             <ThemeSelector />
-            <Link to="/app/profile" className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-sm font-bold text-white dark:text-bg" aria-label="Profile menu">
-              {user.name[0]}
+            <Link to="/app/profile" className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-sm font-bold text-white dark:text-bg" aria-label={`Profile: ${user?.full_name ?? ""}`}>
+              {initial}
             </Link>
+            <button onClick={signOutNow} className="rounded-lg p-2 text-muted hover:bg-surface2 hover:text-ink" aria-label="Sign out" title="Sign out"><LogOut size={18} /></button>
           </div>
         </header>
         <main className="flex-1 overflow-y-auto p-4 md:p-8" style={{ backgroundImage: 'radial-gradient(rgb(var(--c-line)) 1px, transparent 1px)', backgroundSize: '24px 24px' }}>

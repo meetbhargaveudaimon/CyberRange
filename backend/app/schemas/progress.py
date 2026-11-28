@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.lesson_content import ContentLevel
 from app.models.progress import LessonProgressStatus
@@ -9,6 +9,12 @@ from app.models.progress import LessonProgressStatus
 
 class StartLessonRequest(BaseModel):
     level: ContentLevel
+
+
+class CompleteActivityRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    answer: str | None = Field(default=None, min_length=1, max_length=1000)
 
 
 class LessonProgressResponse(BaseModel):
@@ -34,3 +40,13 @@ class LessonProgressSummaryResponse(BaseModel):
     in_progress: int
     completed: int
     average_completion_percentage: float
+
+
+class ActivityCompletionResponse(BaseModel):
+    activity_id: UUID
+    is_correct: bool | None
+    is_completed: bool
+    attempts_count: int
+    explanation: str | None
+    lesson_completion_percentage: int
+    lesson_status: LessonProgressStatus

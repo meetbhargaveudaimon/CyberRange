@@ -58,24 +58,24 @@ export interface LearningPathSummary {
   id: Uuid;
   title: string;
   slug: string;
-  description: string | null;
+  description: string;
   level: LearningPathLevel;
-  estimated_hours: number | null;
+  estimated_hours: number;
 }
 
 export interface ModuleSummary {
   id: Uuid;
   title: string;
-  description: string | null;
+  description: string;
   sequence_order: number;
-  estimated_minutes: number | null;
+  estimated_minutes: number;
 }
 
 export interface CourseSummary {
   id: Uuid;
   title: string;
   slug: string;
-  description: string | null;
+  description: string;
   sequence_order: number;
   modules: ModuleSummary[];
 }

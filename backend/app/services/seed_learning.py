@@ -1,7 +1,12 @@
 from sqlalchemy import select
 
+# Importing app.db.base registers every model. SQLAlchemy resolves relationship
+# names such as "LessonProgress" only if their classes have been imported, and
+# this script would otherwise import just some of them.
+import app.db.base  # noqa: F401
 from app.db.session import SessionLocal
 from app.models.learning import LearningPath, LearningPathLevel
+from app.services.seed_common import run_command
 
 
 LEARNING_PATHS = [
@@ -54,4 +59,4 @@ def seed_learning_paths():
 
 
 if __name__ == "__main__":
-    seed_learning_paths()
+    run_command(seed_learning_paths)

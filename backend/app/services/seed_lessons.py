@@ -1,18 +1,22 @@
-from uuid import UUID
-
 from sqlalchemy import select
 
+# Registers every model so relationship names resolve (see seed_learning.py).
+import app.db.base  # noqa: F401
 from app.db.session import SessionLocal
-from app.models.learning import Lesson, Module
+from app.models.learning import Lesson
 from app.models.lesson_content import (
     ContentBlockType,
     ContentLevel,
     LessonContentBlock,
     LessonVariant,
 )
+from app.services.seed_common import find_module, run_command
+from app.services.seed_demo_content import DEMO_LESSONS
 
 
-MODULE_ID = UUID("01c9d04a-ac07-4fba-a626-4faa1529ceea")
+# The module is found by its title (inside the course set in seed_common), not
+# by a UUID, because a UUID differs in every database.
+MODULE_TITLE = "Computer Fundamentals"
 
 LESSON_SLUG = "understanding-how-computers-work"
 
@@ -251,105 +255,119 @@ LESSON_VARIANTS = {
 }
 
 
-def seed_lessons():
-    db = SessionLocal()
+# The lesson that existed before the demo content was added, followed by the
+# demo lessons. Each entry names its module by title.
+LESSONS = [
+    {
+        "module_title": MODULE_TITLE,
+        "lesson": {
+            "title": "Understanding How Computers Work",
+            "slug": LESSON_SLUG,
+            "short_description": (
+                "Explore computer hardware, software, "
+                "processing, memory and operating systems."
+            ),
+            "content": (
+                "Learn how computer systems accept input, "
+                "process instructions, manage memory, store "
+                "information and execute programs."
+            ),
+            "sequence_order": 1,
+            "estimated_minutes": 25,
+        },
+        "variants": LESSON_VARIANTS,
+    },
+    *DEMO_LESSONS,
+]
 
-    try:
-        module = db.scalar(select(Module).where(Module.id == MODULE_ID))
 
-        if module is None:
-            raise ValueError("Computer Fundamentals module was not found.")
+def ensure_lesson(db, module, lesson_data, variants):
+    """Add a lesson, its variants and its blocks if they are missing.
 
-        lesson = db.scalar(
-            select(Lesson).where(
-                Lesson.module_id == MODULE_ID,
-                Lesson.slug == LESSON_SLUG,
+    Nothing that already exists is changed or deleted, so a lesson edited in
+    the database keeps its edits when the seed runs again.
+    """
+    lesson = db.scalar(
+        select(Lesson).where(
+            Lesson.module_id == module.id,
+            Lesson.slug == lesson_data["slug"],
+        )
+    )
+
+    if lesson is None:
+        lesson = Lesson(
+            module_id=module.id,
+            is_published=True,
+            **lesson_data,
+        )
+
+        db.add(lesson)
+        db.flush()
+
+        print(f"Created lesson: {lesson.title}")
+    else:
+        print(f"Lesson already exists: {lesson.title}")
+
+    for level, variant_data in variants.items():
+        variant = db.scalar(
+            select(LessonVariant).where(
+                LessonVariant.lesson_id == lesson.id,
+                LessonVariant.level == level,
             )
         )
 
-        if lesson is None:
-            lesson = Lesson(
-                module_id=MODULE_ID,
-                title="Understanding How Computers Work",
-                slug=LESSON_SLUG,
-                short_description=(
-                    "Explore computer hardware, software, "
-                    "processing, memory and operating systems."
-                ),
-                content=(
-                    "Learn how computer systems accept input, "
-                    "process instructions, manage memory, store "
-                    "information and execute programs."
-                ),
-                sequence_order=1,
-                estimated_minutes=25,
+        if variant is None:
+            variant = LessonVariant(
+                lesson_id=lesson.id,
+                level=level,
+                estimated_minutes=variant_data["estimated_minutes"],
                 is_published=True,
             )
 
-            db.add(lesson)
+            db.add(variant)
             db.flush()
 
-            print("Created lesson.")
+            print(f"  Created {level.value} variant.")
         else:
-            print("Lesson already exists.")
+            print(f"  {level.value} variant already exists.")
 
-        for level, variant_data in LESSON_VARIANTS.items():
-            variant = db.scalar(
-                select(LessonVariant).where(
-                    LessonVariant.lesson_id == lesson.id,
-                    LessonVariant.level == level,
+        existing_orders = set(
+            db.scalars(
+                select(LessonContentBlock.sequence_order).where(
+                    LessonContentBlock.variant_id == variant.id
                 )
+            ).all()
+        )
+
+        for block_data in variant_data["blocks"]:
+            if block_data["sequence_order"] in existing_orders:
+                continue
+
+            block = LessonContentBlock(
+                variant_id=variant.id,
+                block_type=block_data["block_type"],
+                title=block_data["title"],
+                content=block_data["content"],
+                sequence_order=block_data["sequence_order"],
             )
 
-            if variant is None:
-                variant = LessonVariant(
-                    lesson_id=lesson.id,
-                    level=level,
-                    estimated_minutes=variant_data["estimated_minutes"],
-                    is_published=True,
-                )
+            db.add(block)
 
-                db.add(variant)
-                db.flush()
 
-                print(f"Created {level.value} variant.")
-            else:
-                print(f"{level.value} variant already exists.")
+def seed_lessons():
+    with SessionLocal() as db:
+        try:
+            for entry in LESSONS:
+                module = find_module(db, entry["module_title"])
+                ensure_lesson(db, module, entry["lesson"], entry["variants"])
 
-            existing_orders = set(
-                db.scalars(
-                    select(LessonContentBlock.sequence_order).where(
-                        LessonContentBlock.variant_id == variant.id
-                    )
-                ).all()
-            )
+            db.commit()
+            print("Lesson seeding completed successfully!")
 
-            for block_data in variant_data["blocks"]:
-                if block_data["sequence_order"] in existing_orders:
-                    continue
-
-                block = LessonContentBlock(
-                    variant_id=variant.id,
-                    block_type=block_data["block_type"],
-                    title=block_data["title"],
-                    content=block_data["content"],
-                    sequence_order=block_data["sequence_order"],
-                )
-
-                db.add(block)
-
-            print(f"Processed {level.value} content blocks.")
-
-        db.commit()
-        print("Lesson seeding completed successfully!")
-
-    except Exception:
-        db.rollback()
-        raise
-
-    finally:
-        db.close()
+        except Exception:
+            db.rollback()
+            raise
 
 
 if __name__ == "__main__":
-    seed_lessons()
+    run_command(seed_lessons)

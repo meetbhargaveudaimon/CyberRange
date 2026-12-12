@@ -1,7 +1,10 @@
 from sqlalchemy import select
 
+# Registers every model so relationship names resolve (see seed_learning.py).
+import app.db.base  # noqa: F401
 from app.db.session import SessionLocal
 from app.models.learning import LearningPath, Course, Module
+from app.services.seed_common import run_command
 
 
 CURRICULUM = {
@@ -214,4 +217,4 @@ def seed_curriculum():
 
 
 if __name__ == "__main__":
-    seed_curriculum()
+    run_command(seed_curriculum)

@@ -152,6 +152,8 @@ export interface ActivityCompletion {
   explanation: string | null;
   lesson_completion_percentage: number;
   lesson_status: LessonProgressStatus;
+  /** What this request earned. Read by nothing yet: awards are re-fetched from GET /progress/xp. */
+  xp: XpAwardInfo;
 }
 
 // ---- Assessments (schemas/assessments.py) --------------------------------------------------
@@ -197,6 +199,8 @@ export interface AssessmentResult {
   passed: boolean;
   submitted_at: IsoDateTime;
   answers: AnswerResult[];
+  /** What this attempt earned, and whether it was one of the XP-eligible attempts. */
+  xp: AssessmentXpInfo;
 }
 
 export interface AssessmentAttemptHistoryItem {
@@ -214,6 +218,61 @@ export interface AssessmentAttemptHistory {
   attempts: AssessmentAttemptHistoryItem[];
   total_attempts: number;
 }
+
+// ---- XP, levels, streaks (schemas/xp.py, routes/progress.py) -------------------------------
+
+export type XpSourceType = 'activity' | 'lesson' | 'assessment';
+
+/** One award that was just paid. */
+export interface XpAwardEntry { source_type: XpSourceType; amount: number }
+
+/** The `xp` block of an activity-completion response. `awarded` is 0 for a repeat or an unrewarded answer. */
+export interface XpAwardInfo {
+  awarded: number;
+  awards: XpAwardEntry[];
+  total_xp: number;
+  level_before: number;
+  level_after: number;
+  leveled_up: boolean;
+}
+
+/** The `xp` block of an assessment result. The eligible-attempts limit comes from the server. */
+export interface AssessmentXpInfo extends XpAwardInfo {
+  attempt_number: number;
+  xp_eligible: boolean;
+  xp_eligible_attempts: number;
+}
+
+/**
+ * GET /progress/xp. Everything is calculated on the server from the XP ledger.
+ * Rank names are not part of it: they are presentation, derived from `level` in the frontend.
+ */
+export interface XpSummary {
+  total_xp: number;
+  level: number;
+  level_start_xp: number;
+  next_level_xp: number;
+  xp_into_level: number;
+  xp_to_next_level: number;
+  daily_goal_xp: number;
+  today_xp: number;
+  goal_met: boolean;
+  /** Consecutive days with any XP, ending today or (if nothing earned yet today) yesterday. */
+  streak_days: number;
+  /** The zone the server uses for "today" and the streak, for example "Asia/Kolkata". */
+  day_timezone: string;
+}
+
+/** One past award with a readable label. */
+export interface XpHistoryItem {
+  source_type: XpSourceType;
+  amount: number;
+  label: string;
+  created_at: IsoDateTime;
+}
+
+/** GET /progress/xp/history, newest first. */
+export interface XpHistory { awards: XpHistoryItem[] }
 
 // ---- Health (main.py) ----------------------------------------------------------------------
 

@@ -7,16 +7,6 @@ import type { Proficiency } from '../lib/proficiency';
 
 export const user = { name: 'Bhargav', level: 'Beginner', role: 'learner' as 'learner' | 'instructor' | 'admin' };
 
-export const nextActivity = {
-  id: 'net-intro',
-  title: 'Introduction to Networking',
-  path: 'Foundations',
-  difficulty: 'Beginner' as Difficulty,
-  minutes: 25,
-  reason: 'Understand how devices communicate before beginning network security exercises.',
-  xp: 40,
-};
-
 export interface Module {
   id: string;
   title: string;
@@ -28,8 +18,6 @@ export interface Module {
   assessment: string;
   /** Minutes to complete. */
   minutes?: number;
-  /** XP for completing the module. */
-  xp?: number;
   /** The one-time activity key that completes this module. Modules without one have no content yet. */
   completesWith?: string;
   /** Where the learner goes to do it. */
@@ -55,21 +43,21 @@ export const roadmap: Record<string, Stage[]> = {
     {
       id: 'f1', name: 'Stage 1 — Computer Fundamentals', description: 'How computers, operating systems and files work.', progress: 100,
       modules: [
-        { id: 'm1', title: 'How Computers Work', status: 'Completed', objectives: ['Explain CPU, memory and storage'], skills: ['Computer Fundamentals'], prerequisites: [], activities: ['Lesson', 'Knowledge check'], assessment: 'Quiz (70% to pass)', minutes: 20, xp: 40, completesWith: 'lesson:m1' },
-        { id: 'm2', title: 'Operating Systems Basics', status: 'Completed', objectives: ['Describe processes and file systems'], skills: ['Computer Fundamentals'], prerequisites: ['How Computers Work'], activities: ['Lesson', 'Guided exercise'], assessment: 'Quiz (70% to pass)', minutes: 25, xp: 40, completesWith: 'lesson:m2' },
+        { id: 'm1', title: 'How Computers Work', status: 'Completed', objectives: ['Explain CPU, memory and storage'], skills: ['Computer Fundamentals'], prerequisites: [], activities: ['Lesson', 'Knowledge check'], assessment: 'Quiz (70% to pass)', minutes: 20, completesWith: 'lesson:m1' },
+        { id: 'm2', title: 'Operating Systems Basics', status: 'Completed', objectives: ['Describe processes and file systems'], skills: ['Computer Fundamentals'], prerequisites: ['How Computers Work'], activities: ['Lesson', 'Guided exercise'], assessment: 'Quiz (70% to pass)', minutes: 25, completesWith: 'lesson:m2' },
       ],
     },
     {
       id: 'f2', name: 'Stage 2 — Networking & Linux', description: 'The two skills every security learner needs.', progress: 35,
       modules: [
-        { id: 'm3', title: 'Introduction to Networking', status: 'In Progress', objectives: ['Explain IP, ports and protocols', 'Describe how DNS and HTTP work'], skills: ['Networking'], prerequisites: ['Operating Systems Basics'], activities: ['Lesson', 'Video', 'Knowledge check'], assessment: 'Quiz (70% to pass)', minutes: 25, xp: 40, completesWith: 'quiz:net-intro', to: '/app/academy/lesson',
+        { id: 'm3', title: 'Introduction to Networking', status: 'In Progress', objectives: ['Explain IP, ports and protocols', 'Describe how DNS and HTTP work'], skills: ['Networking'], prerequisites: ['Operating Systems Basics'], activities: ['Lesson', 'Video', 'Knowledge check'], assessment: 'Quiz (70% to pass)', minutes: 25, completesWith: 'quiz:net-intro', to: '/app/academy/lesson',
           trackedActivities: [
             { label: 'What is a network?', key: 'lesson-part:1', to: '/app/academy/lesson', cta: 'Continue lesson' },
             { label: 'IP addresses and ports', key: 'lesson-part:2', to: '/app/academy/lesson', cta: 'Continue lesson' },
             { label: 'DNS and HTTP', key: 'lesson-part:3', to: '/app/academy/lesson', cta: 'Continue lesson' },
             { label: 'Module quiz', key: 'quiz:net-intro', to: '/app/quiz', cta: 'Take the quiz' },
           ] },
-        { id: 'm4', title: 'Linux Command Line', status: 'Available', objectives: ['Navigate the file system', 'Use core commands'], skills: ['Linux'], prerequisites: ['Operating Systems Basics'], activities: ['Lesson', 'Lab: Linux Basics'], assessment: 'Practical lab', minutes: 30, xp: 80, completesWith: 'lab:linux-basics', to: '/app/labs/linux-basics',
+        { id: 'm4', title: 'Linux Command Line', status: 'Available', objectives: ['Navigate the file system', 'Use core commands'], skills: ['Linux'], prerequisites: ['Operating Systems Basics'], activities: ['Lesson', 'Lab: Linux Basics'], assessment: 'Practical lab', minutes: 30, completesWith: 'lab:linux-basics', to: '/app/labs/linux-basics',
           trackedActivities: [{ label: 'Lab: Linux Basics', key: 'lab:linux-basics', to: '/app/labs/linux-basics', cta: 'Open lab' }] },
         { id: 'm5', title: 'Network Protocols in Depth', status: 'Locked', objectives: ['Analyse TCP/UDP traffic'], skills: ['Networking'], prerequisites: ['Introduction to Networking'], activities: ['Lesson', 'Lab'], assessment: 'Quiz + lab' },
       ],

@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Flame, Zap, Check } from 'lucide-react';
-import { levelFor, rankFor, goalMessage, DAILY_GOAL } from '../lib/game';
+import type { XpSummary } from '../api/types';
+import { pointsNote, type PointsDisplay } from '../lib/ctfPoints';
+import { rankFor } from '../lib/game';
+import { dailyGoalMessage, dailyGoalPct, streakAtRisk, weekDays } from '../lib/xpView';
 
 /* Rank colours come from theme tokens so they work in both themes. */
 const RANK_COLOR: Record<string, string> = {
@@ -9,9 +10,17 @@ const RANK_COLOR: Record<string, string> = {
   Hunter: '--c-danger', Architect: '--c-accent', Legend: '--c-warning',
 };
 
-/** The signature element: a shield whose outer ring fills as you approach the next level. */
-export function RankBadge({ xp, size = 72, showLabel = false }: { xp: number; size?: number; showLabel?: boolean }) {
-  const { level, pct } = levelFor(xp);
+/**
+ * The signature element: a shield whose outer ring fills as you approach the next level.
+ *
+ * Pass the server's `level` and bar `pct` (from `levelView`). The component never works a level out
+ * from XP itself: the level always comes from the server.
+ */
+export type RankBadgeProps = { level: number; pct: number; size?: number; showLabel?: boolean };
+
+export function RankBadge(props: RankBadgeProps) {
+  const { size = 72, showLabel = false } = props;
+  const { level, pct } = props;
   const rank = rankFor(level);
   const color = `rgb(var(${RANK_COLOR[rank.name]}))`;
   const R = 46, C = 2 * Math.PI * R;
@@ -29,13 +38,18 @@ export function RankBadge({ xp, size = 72, showLabel = false }: { xp: number; si
   );
 }
 
-/** Streak flame: ember when today's goal is done or the streak is alive, muted when the streak is at risk. */
+/**
+ * Streak flame, from the server's `streak_days` and `today_xp`. Any XP earned today keeps the streak,
+ * so the flame is lit once today_xp is above 0 and muted while the streak is waiting for today's XP.
+ */
 export function StreakChip({ streak, todayXp }: { streak: number; todayXp: number }) {
-  const safe = todayXp > 0;
+  const earnedToday = todayXp > 0;
+  const atRisk = streakAtRisk({ streak_days: streak, today_xp: todayXp });
+  const title = earnedToday ? 'Streak kept for today' : streak > 0 ? 'Earn any XP today to keep your streak' : 'Earn any XP today to start a streak';
   return (
-    <span className="chip" title={safe ? 'Streak kept for today' : 'Earn XP today to keep your streak'}>
-      <Flame size={16} aria-hidden className={`${safe ? 'text-ember anim-flame' : 'text-muted'}`} fill={safe ? 'currentColor' : 'none'} />
-      <span>{streak}<span className="sr-only"> day streak{safe ? '' : ', at risk today'}</span></span>
+    <span className="chip" title={title}>
+      <Flame size={16} aria-hidden className={`${earnedToday ? 'text-ember anim-flame' : 'text-muted'}`} fill={earnedToday ? 'currentColor' : 'none'} />
+      <span>{streak}<span className="sr-only"> day streak{atRisk ? ', at risk today' : ''}</span></span>
     </span>
   );
 }
@@ -49,7 +63,11 @@ export function XpChip({ xp }: { xp: number }) {
   );
 }
 
-/** Small "+40 XP" tag shown on anything you can earn XP from. */
+/**
+ * Small "+N XP" tag for a REAL reward the server will pay. No page uses it today: the demo pages earn no XP,
+ * and the backend's reward amounts are the only numbers that may appear here. noLocalXp.guard.test.ts keeps
+ * pages from importing it until a real lesson or assessment integration needs it.
+ */
 export function XpTag({ amount }: { amount: number }) {
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-ember/15 px-2 py-0.5 text-xs font-bold text-ember">
@@ -58,22 +76,47 @@ export function XpTag({ amount }: { amount: number }) {
   );
 }
 
-/** Mon–Sun row. Past active days show a flame, today shows the daily-goal state. */
-export function WeekRow({ streak, todayXp }: { streak: number; todayXp: number }) {
-  const [todayIdx] = useState(() => (new Date().getDay() + 6) % 7); // Monday = 0
-  const labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-  const prior = todayXp > 0 ? streak - 1 : streak;
+/**
+ * Points tag for the demo CTF: "75 pts available" before a solve, "65 pts earned" after one, with "−10 hint"
+ * when the hint cost was taken off. The number is the one the scoreboard counts. These are demo points, not XP.
+ */
+export function PointsTag({ display }: { display: PointsDisplay }) {
+  const earned = display.state === 'earned';
+  return (
+    <span className={`inline-flex flex-wrap items-center rounded-full px-2 py-0.5 text-xs font-bold ${earned ? 'bg-success/15 text-success' : 'bg-surface2 text-muted'}`}>
+      {display.points} pts {display.state}
+      {display.hintDeducted > 0 && <span className="ml-1 font-semibold">· −{display.hintDeducted} hint</span>}
+    </span>
+  );
+}
+
+/** The one-line explanation under the briefing's points tag when a hint cost was taken off. Renders nothing otherwise. */
+export function PointsNote({ display }: { display: PointsDisplay }) {
+  const note = pointsNote(display);
+  return note ? <p className="mt-2 text-xs text-muted">{note}</p> : null;
+}
+
+/**
+ * Mon–Sun row for the current week in the server's day zone (Asia/Kolkata), from the server's `streak_days` and `today_xp` only.
+ * Earned days show a flame: today when today_xp is above 0, earlier days only inside the current streak run.
+ * `asOf` is when the summary was fetched: "today" is the day of that data, so the row never disagrees with the numbers beside it.
+ * Today with no XP yet is highlighted but never shown as earned. Earlier days outside the streak stay neutral,
+ * because the summary has no per-day history and so cannot say they were "missed".
+ */
+export function WeekRow({ summary, asOf }: { summary: Pick<XpSummary, 'streak_days' | 'today_xp' | 'day_timezone'>; asOf: number | Date }) {
+  const days = weekDays(summary, new Date(asOf));
   return (
     <ol className="flex justify-between gap-1" aria-label="This week">
-      {labels.map((l, i) => {
-        const active = i < todayIdx ? todayIdx - i <= prior : i === todayIdx ? todayXp > 0 : false;
-        const today = i === todayIdx;
+      {days.map((d) => {
+        const earned = d.state === 'earned';
         return (
-          <li key={i} className="flex flex-col items-center gap-1">
-            <span className={`flex h-9 w-9 items-center justify-center rounded-full border-2 ${active ? 'border-ember bg-ember/15 text-ember' : today ? 'border-accent text-accent' : 'border-line text-muted'}`}>
-              {active ? <Flame size={16} fill="currentColor" aria-hidden /> : <span className="text-xs">{today ? '•' : ''}</span>}
+          <li key={d.weekdayIndex} className="flex flex-col items-center gap-1">
+            <span className={`flex h-9 w-9 items-center justify-center rounded-full border-2 ${earned ? 'border-ember bg-ember/15 text-ember' : d.isToday ? 'border-accent text-accent' : 'border-line text-muted'}`}>
+              {earned ? <Flame size={16} fill="currentColor" aria-hidden /> : <span className="text-xs">{d.isToday ? '•' : ''}</span>}
             </span>
-            <span className={`text-xs ${today ? 'font-bold text-ink' : 'text-muted'}`}>{l}<span className="sr-only">{active ? ' active' : today ? ' today' : ''}</span></span>
+            <span className={`text-xs ${d.isToday ? 'font-bold text-ink' : 'text-muted'}`}>
+              {d.label}<span className="sr-only">{d.name}{earned ? ', XP earned' : ''}{d.isToday ? ', today' : ''}{d.state === 'today_pending' ? ', no XP yet' : ''}</span>
+            </span>
           </li>
         );
       })}
@@ -81,29 +124,21 @@ export function WeekRow({ streak, todayXp }: { streak: number; todayXp: number }
   );
 }
 
-export interface GoalSuggestion { label: string; to: string; xp: number }
-
-/** Daily XP goal: the bar, the numbers, one sentence on what is left, and the quickest way to finish it. */
-export function DailyGoal({ todayXp, streak, goal = DAILY_GOAL, suggestion }: { todayXp: number; streak: number; goal?: number; suggestion?: GoalSuggestion }) {
-  const pct = Math.min(100, Math.round((todayXp / goal) * 100));
-  const done = todayXp >= goal;
+/** Daily XP goal from the server: the bar, the numbers and one sentence. The goal is separate from the streak, which any XP keeps. */
+export function DailyGoal({ summary }: { summary: Pick<XpSummary, 'today_xp' | 'daily_goal_xp' | 'goal_met' | 'streak_days'> }) {
+  const { today_xp: todayXp, daily_goal_xp: goal, goal_met: done } = summary;
   return (
     <div>
       <div className="flex items-baseline justify-between">
         <span className="font-semibold">Daily goal</span>
         <span className={`font-display text-lg font-extrabold ${done ? 'text-success' : ''}`}>
-          {done && <Check size={16} className="mr-1 inline" aria-hidden />}{Math.min(todayXp, 9999)}<span className="text-sm font-semibold text-muted"> / {goal} XP</span>
+          {done && <Check size={16} className="mr-1 inline" aria-hidden />}{todayXp}<span className="text-sm font-semibold text-muted"> / {goal} XP</span>
         </span>
       </div>
       <div className="mt-2 h-3 overflow-hidden rounded-full bg-surface2" role="progressbar" aria-label="Daily XP goal" aria-valuenow={Math.min(todayXp, goal)} aria-valuemin={0} aria-valuemax={goal} aria-valuetext={`${todayXp} of ${goal} XP`}>
-        <div className={`h-full rounded-full transition-all duration-700 ${done ? 'bg-success' : 'bg-ember'}`} style={{ width: `${pct}%` }} />
+        <div className={`h-full rounded-full transition-all duration-700 ${done ? 'bg-success' : 'bg-ember'}`} style={{ width: `${dailyGoalPct(summary)}%` }} />
       </div>
-      <p className="mt-2 text-sm" aria-live="polite">{goalMessage(todayXp, streak, goal)}</p>
-      {!done && suggestion && (
-        <Link to={suggestion.to} className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-accent underline-offset-2 hover:underline">
-          Quickest way: {suggestion.label} (+{suggestion.xp} XP)
-        </Link>
-      )}
+      <p className="mt-2 text-sm" aria-live="polite">{dailyGoalMessage(summary)}</p>
     </div>
   );
 }

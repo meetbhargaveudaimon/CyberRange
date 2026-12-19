@@ -24,6 +24,7 @@ EXPECTED_TABLES = {
     "attempt_answers",
     "lesson_progress",
     "lesson_activity_progress",
+    "xp_awards",
 }
 
 

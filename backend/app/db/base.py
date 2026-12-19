@@ -28,6 +28,11 @@ from app.models.progress import (
     LessonActivityProgress,
 )
 
+from app.models.xp import (
+    XpAward,
+    XpSourceType,
+)
+
 __all__ = [
     "Base",
     "User",
@@ -45,4 +50,6 @@ __all__ = [
     "LessonProgress",
     "LessonActivityProgress",
     "LessonProgressStatus",
+    "XpAward",
+    "XpSourceType",
 ]

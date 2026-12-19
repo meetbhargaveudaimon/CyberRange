@@ -3,9 +3,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_db, get_current_user, require_roles
+from app.api.routes.progress import XP_WRITE_RESPONSES, translate_write_error
 from app.models.user import User, UserRole
 from app.models.learning import Lesson, Module, Course, LearningPath
 from app.models.assessment import (
@@ -24,6 +26,17 @@ from app.schemas.assessments import (
     AnswerResult,
     AssessmentAttemptHistoryItem,
     AssessmentAttemptHistoryResponse,
+)
+from app.schemas.xp import AssessmentXpInfo
+from app.services.xp import (
+    XP_ELIGIBLE_ATTEMPTS,
+    assessment_reward,
+    award_info,
+    award_xp,
+    get_total_xp,
+    is_xp_eligible_attempt,
+    lock_user_for_xp,
+    next_attempt_number,
 )
 
 router = APIRouter(
@@ -312,12 +325,30 @@ def get_assessment(
 @router.post(
     "/{assessment_id}/submit",
     response_model=AssessmentResultResponse,
+    responses=XP_WRITE_RESPONSES,
 )
 def submit_assessment(
     assessment_id: UUID,
     submission: AssessmentSubmission,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(UserRole.LEARNER)),
+):
+    # Database errors (including the XP lock timeout) become a clean 503/500
+    # and nothing from the error reaches the client. See "XP error handling" in
+    # app/api/routes/progress.py. The 500 text is the one this route already had.
+    try:
+        return _submit_assessment(assessment_id, submission, db, current_user)
+    except SQLAlchemyError as error:
+        raise translate_write_error(
+            db, error, "submit assessment", detail="Unable to submit assessment"
+        )
+
+
+def _submit_assessment(
+    assessment_id: UUID,
+    submission: AssessmentSubmission,
+    db: Session,
+    current_user: User,
 ):
     # 1. Retrieve the published assessment and its questions.
     statement = (
@@ -434,9 +465,39 @@ def submit_assessment(
     )
 
     try:
+        # 6. XP. Everything below is one transaction. The learner's user-row
+        # lock is taken first, so this learner's submissions take turns: the
+        # attempt number is counted after the lock, and no two submissions can
+        # get the same number or both be paid. (Lock order: a submission
+        # takes only this lock, so it cannot deadlock with lesson progress.)
+        lock_user_for_xp(db, current_user.id)
+        attempt_number = next_attempt_number(db, current_user.id, assessment.id)
+        total_before = get_total_xp(db, current_user.id)
+
         db.add(attempt)
         db.flush()
 
+        # The reward comes from the server's rules, never from the request: a
+        # pass among the first XP_ELIGIBLE_ATTEMPTS attempts. The ledger pays
+        # it once per learner and assessment (award_xp returns None if paid).
+        paid = []
+        reward = assessment_reward(attempt_number, passed)
+        if reward is not None:
+            entry = award_xp(db, current_user.id, reward, assessment.id)
+            if entry is not None:
+                paid.append(entry)
+
+        base_info = award_info(total_before, paid)
+        xp_info = AssessmentXpInfo(
+            **base_info.model_dump(),
+            attempt_number=attempt_number,
+            xp_eligible=is_xp_eligible_attempt(attempt_number),
+            xp_eligible_attempts=XP_ELIGIBLE_ATTEMPTS,
+        )
+
+        # The response is built BEFORE the commit and nothing touches the
+        # database afterwards, so a failure after a successful commit can
+        # never be reported as "nothing was saved".
         result = AssessmentResultResponse(
             attempt_id=attempt.id,
             assessment_id=assessment.id,
@@ -446,11 +507,16 @@ def submit_assessment(
             passed=passed,
             submitted_at=attempt.submitted_at,
             answers=answer_results,
+            xp=xp_info,
         )
 
         db.commit()
 
         return result
+
+    except SQLAlchemyError:
+        # Rolled back and translated by submit_assessment().
+        raise
 
     except Exception:
         db.rollback()

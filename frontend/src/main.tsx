@@ -7,17 +7,20 @@ import './index.css';
 import App from './App';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
-import { GameProvider } from './context/GameContext';
 import { AuthProvider } from './context/AuthContext';
+import { XpProvider } from './context/XpContext';
+import { DemoProgressProvider } from './context/DemoProgressContext';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
       <ToastProvider>
         <AuthProvider>
-          <GameProvider>
-            <App />
-          </GameProvider>
+          <XpProvider>
+            <DemoProgressProvider>
+              <App />
+            </DemoProgressProvider>
+          </XpProvider>
         </AuthProvider>
       </ToastProvider>
     </ThemeProvider>

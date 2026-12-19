@@ -2,21 +2,21 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Circle } from 'lucide-react';
 import { PageHeader, DifficultyBadge } from '../components/ui';
-import { nextActivity } from '../data/mock';
 import { resolveRoadmap, flatModules, nextUp } from '../lib/progress';
-import { useGame } from '../context/game';
-import { XpTag } from '../components/game';
+import { useDemoProgress } from '../context/demo';
+import { DemoNotice } from '../components/DemoNotice';
 
 export function Academy() {
   const [q, setQ] = useState('');
-  const g = useGame();
-  const map = resolveRoadmap(g.done);
+  const demo = useDemoProgress();
+  const map = resolveRoadmap(demo.done);
   const modules = flatModules(map);
   const next = nextUp(map);
   const shown = modules.filter((m) => m.title.toLowerCase().includes(q.toLowerCase()));
   return (
     <>
       <PageHeader title="Cyber Academy" subtitle="Structured lessons organised by your roadmap." />
+      <DemoNotice />
       <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-accent p-5 text-white dark:text-bg">
         <div>
           <p className="text-sm font-semibold opacity-90">Pick up where you left off</p>
@@ -32,7 +32,7 @@ export function Academy() {
             <h3 className="mt-1 font-semibold">{m.title}</h3>
             <p className="mt-2 text-sm text-muted">{m.objectives[0]}</p>
             <div className="mt-3 flex items-center justify-between"><DifficultyBadge level="Beginner" />
-              <span className="flex items-center gap-2 text-xs text-muted">{m.status === 'Completed' ? 'Completed' : m.status === 'Locked' ? 'Locked' : m.to ? <XpTag amount={m.xp ?? 40} /> : 'Coming soon'}</span></div>
+              <span className="flex items-center gap-2 text-xs text-muted">{m.status === 'Completed' ? 'Completed' : m.status === 'Locked' ? 'Locked' : m.to ? 'Available' : 'Coming soon'}</span></div>
           </div>))}
       </div>
     </>
@@ -46,12 +46,13 @@ const lessons = [
 ];
 
 export function Lesson() {
-  const game = useGame();
+  const demo = useDemoProgress();
   const [i, setI] = useState(1);
   const l = lessons[i];
   return (
     <>
       <PageHeader title="Introduction to Networking" subtitle="Foundations · Stage 2" />
+      <DemoNotice />
       <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
         <nav className="card h-fit" aria-label="Lessons">
           <ul className="space-y-1">{lessons.map((x, idx) => (
@@ -70,8 +71,8 @@ export function Lesson() {
           <div className="mt-4 rounded-lg border border-line p-4 text-sm"><p className="font-semibold">Practical exercise</p><p className="mt-1 text-muted">Find your device's IP address and explain which part identifies the network.</p></div>
           <div className="mt-6 flex justify-between">
             <button className="btn-secondary" disabled={i === 0} onClick={() => setI(i - 1)}>Previous</button>
-            {i < lessons.length - 1 ? <button className="btn-primary" onClick={() => { game.award(15, 'Lesson part done', `lesson-part:${l.id}`); setI(i + 1); }}>Next lesson · +15 XP</button>
-              : <Link to="/app/quiz" className="btn-primary" onClick={() => { game.award(15, 'Lesson part done', `lesson-part:${l.id}`); game.award(nextActivity.xp, 'Lesson complete', 'lesson:m3'); }}>Finish and take the quiz</Link>}
+            {i < lessons.length - 1 ? <button className="btn-primary" onClick={() => { demo.markDone(`lesson-part:${l.id}`); setI(i + 1); }}>Next lesson</button>
+              : <Link to="/app/quiz" className="btn-primary" onClick={() => { demo.markDone(`lesson-part:${l.id}`); demo.markDone('lesson:m3'); }}>Finish and take the quiz</Link>}
           </div>
         </article>
       </div>

@@ -3,15 +3,14 @@ import { Link } from 'react-router-dom';
 import { ShieldCheck, Map, FlaskConical, Flag, Gauge, TrendingUp, Target, Clock, CheckCircle2, Lock, CircleDot, ArrowRight } from 'lucide-react';
 import ThemeSelector from '../components/ThemeSelector';
 import { DifficultyBadge, type Difficulty } from '../components/ui';
-import { RankBadge } from '../components/game';
-import { RANKS, xpToReach } from '../lib/game';
+import { RANKS } from '../lib/game';
 
 /* Each feature card links to the matching section of the app (all of these routes exist). */
 const features = [
   { Icon: Map, t: 'Guided cybersecurity learning', d: 'A clear roadmap shows where you are and what to do next.', to: '/app/roadmap' },
   { Icon: FlaskConical, t: 'Hands-on virtual laboratories', d: 'Practise in safe, isolated, disposable environments.', to: '/app/labs' },
   { Icon: Flag, t: 'Capture The Flag challenges', d: 'Solve challenges and get instant, automatic feedback.', to: '/app/ctf' },
-  { Icon: Gauge, t: 'XP, ranks and streaks', d: 'Every lesson, lab and flag earns XP. Level up from Rookie to Legend.', to: '/app/profile' },
+  { Icon: Gauge, t: 'XP, ranks and streaks', d: 'Completing lessons, activities and assessments earns XP. Level up from Rookie to Legend.', to: '/app/profile' },
   { Icon: TrendingUp, t: 'Skill progression', d: 'Track demonstrated skills, not just completed lessons.', to: '/app/skills' },
   { Icon: Target, t: 'Practical security missions', d: 'Apply several skills together in realistic scenarios.', to: '/app/missions' },
 ];
@@ -67,11 +66,12 @@ function RoadmapVisual() {
 function TryIt() {
   const [flag, setFlag] = useState('');
   const [state, setState] = useState<'idle' | 'wrong' | 'won'>('idle');
-  const xp = state === 'won' ? 120 : 45;
   return (
     <section className="card relative w-full max-w-md justify-self-center p-6 shadow-[0_6px_0_rgb(var(--c-line))]" aria-labelledby="try-h">
       <div className="flex items-start gap-4">
-        <RankBadge xp={xp} size={84} />
+        <span className={`flex h-[84px] w-[84px] shrink-0 items-center justify-center rounded-full border-[6px] ${state === 'won' ? 'border-success text-success' : 'border-accent text-accent'}`} aria-hidden="true">
+          <Flag size={32} />
+        </span>
         <div>
           <h2 id="try-h" className="text-xl font-extrabold">Try a challenge</h2>
           <p className="text-sm text-muted">Live demo. Nothing here is saved.</p>
@@ -81,9 +81,9 @@ function TryIt() {
       <p className="mt-1 text-sm text-muted">Answer in the format <code className="font-mono">CR{'{port}'}</code></p>
       {state === 'won' ? (
         <div className="anim-pop mt-4 rounded-xl border border-success/40 bg-success/10 p-4">
-          <p className="font-bold text-success">Flag captured. +75 XP</p>
-          <p className="mt-1 text-sm">You just moved from level 1 to level 2. Create an account to keep your progress.</p>
-          <Link to="/register" className="btn-primary mt-3 w-full">Save my progress</Link>
+          <p className="font-bold text-success">Flag captured.</p>
+          <p className="mt-1 text-sm">This was a live demo and nothing was saved. Create an account to start learning.</p>
+          <Link to="/register" className="btn-primary mt-3 w-full">Create an account</Link>
         </div>
       ) : (
         <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); setState(flag.trim().toLowerCase() === 'cr{443}' ? 'won' : 'wrong'); }}>
@@ -142,10 +142,10 @@ export default function Landing() {
           <div className="grid items-center gap-8 lg:grid-cols-2">
             <div>
               <h2 id="rank-h" className="text-3xl font-extrabold">See exactly where you stand</h2>
-              <p className="mt-3 max-w-md text-muted">Every lesson, lab and flag earns XP. Levels turn into ranks, a daily goal keeps you moving, and your roadmap always highlights the next step.</p>
+              <p className="mt-3 max-w-md text-muted">Completing lessons, activities and assessments earns XP. Levels turn into ranks, a daily goal keeps you moving, and your roadmap always highlights the next step.</p>
               <ol className="mt-6 flex flex-wrap gap-2" aria-label="Ranks, from first to last">
                 {RANKS.map((r) => (
-                  <li key={r.name} className="rounded-full border border-line bg-surface px-3 py-1 text-sm font-semibold">{r.name}<span className="ml-1.5 font-normal text-muted">{xpToReach(r.from).toLocaleString()} XP</span></li>
+                  <li key={r.name} className="rounded-full border border-line bg-surface px-3 py-1 text-sm font-semibold">{r.name}<span className="ml-1.5 font-normal text-muted">Level {r.from}+</span></li>
                 ))}
               </ol>
             </div>

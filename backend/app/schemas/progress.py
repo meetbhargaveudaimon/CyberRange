@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.lesson_content import ContentLevel
 from app.models.progress import LessonProgressStatus
+from app.schemas.xp import XpAwardInfo
 
 
 class StartLessonRequest(BaseModel):
@@ -50,3 +51,6 @@ class ActivityCompletionResponse(BaseModel):
     explanation: str | None
     lesson_completion_percentage: int
     lesson_status: LessonProgressStatus
+    # Added with XP. What this request earned; awarded is 0 on repeats, wrong
+    # answers and anything else that pays nothing. Existing fields are unchanged.
+    xp: XpAwardInfo

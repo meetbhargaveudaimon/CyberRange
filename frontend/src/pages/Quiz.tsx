@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { PageHeader, ProgressBar } from '../components/ui';
 import { quiz } from '../data/mock';
-import { useGame } from '../context/game';
+import { useDemoProgress } from '../context/demo';
+import { DemoNotice } from '../components/DemoNotice';
 
 export default function Quiz() {
-  const game = useGame();
+  const demo = useDemoProgress();
   const [i, setI] = useState(0);
   const [ans, setAns] = useState<(number | undefined)[]>([]);
   const [done, setDone] = useState(false);
@@ -20,6 +21,7 @@ export default function Quiz() {
     return (
       <>
         <PageHeader title="Results" subtitle={quiz.title} />
+        <DemoNotice />
         <div className="card">
           <p className="font-display text-5xl font-extrabold">{pct}%</p>
           <p className={`mt-1 font-medium ${pass ? 'text-success' : 'text-warning'}`}>{pass ? 'Passed' : `Not yet passed — ${quiz.passMark}% required`}</p>
@@ -41,6 +43,7 @@ export default function Quiz() {
   return (
     <>
       <PageHeader title={quiz.title} subtitle={`${n} questions · pass mark ${quiz.passMark}%`} />
+      <DemoNotice />
       <div className="card max-w-2xl">
         <ProgressBar value={Math.round(((i + 1) / n) * 100)} label={`Question ${i + 1} of ${n}`} />
         <h2 className="mt-5 text-lg font-semibold">{q.q}</h2>
@@ -53,8 +56,8 @@ export default function Quiz() {
             : <button className="btn-primary" onClick={() => {
               const ok = quiz.questions.filter((qq, k) => ans[k] === qq.answer).length;
               const score = Math.round((ok / n) * 100);
-              if (score >= quiz.passMark) game.award(60, 'Quiz passed', 'quiz:net-intro');
-              if (score === 100) game.award(20, 'Perfect score', 'quiz-perfect:net-intro');
+              if (score >= quiz.passMark) demo.markDone('quiz:net-intro');
+              if (score === 100) demo.markDone('quiz-perfect:net-intro');
               setDone(true);
             }}>Submit</button>}
         </div>

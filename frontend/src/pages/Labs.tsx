@@ -3,8 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Lock, Clock, Loader2, CheckSquare, Square, RotateCcw, Power } from 'lucide-react';
 import { PageHeader, DifficultyBadge, ConfirmDialog, Breadcrumb, Panel } from '../components/ui';
 import { labs } from '../data/mock';
-import { useGame } from '../context/game';
-import { XpTag } from '../components/game';
+import { useDemoProgress } from '../context/demo';
+import { DemoNotice } from '../components/DemoNotice';
 
 export function LabsHome() {
   return (
@@ -16,7 +16,7 @@ export function LabsHome() {
             <p className="text-xs text-muted">{l.path}</p>
             <h2 className="mt-1 text-lg font-semibold">{l.title}</h2>
             <p className="mt-2 flex-1 text-sm text-muted">{l.description}</p>
-            <div className="mt-3 flex items-center gap-3 text-sm"><DifficultyBadge level={l.difficulty} /><span className="flex items-center gap-1 text-muted"><Clock size={14} aria-hidden />{l.minutes} min</span><span className="ml-auto"><XpTag amount={80} /></span></div>
+            <div className="mt-3 flex items-center gap-3 text-sm"><DifficultyBadge level={l.difficulty} /><span className="flex items-center gap-1 text-muted"><Clock size={14} aria-hidden />{l.minutes} min</span></div>
             <p className="mt-2 text-xs text-muted">Skills: {l.skills.join(', ')}</p>
             {l.available
               ? <Link to={`/app/labs/${l.id}`} className="btn-primary mt-4">View lab</Link>
@@ -38,7 +38,7 @@ export function LabDetail() {
         <section><h2 className="font-semibold">Scenario</h2><p className="text-sm text-muted">You have access to a training server. Explore it using the command line.</p></section>
         <section><h2 className="font-semibold">Learning objectives</h2><ul className="list-disc pl-5 text-sm"><li>Navigate directories</li><li>List and read files</li></ul></section>
         <section><h2 className="font-semibold">Before you start</h2><p className="text-sm text-muted">Estimated {lab.minutes} minutes. The environment is private to you and is deleted when you finish or the timer expires.</p></section>
-        <div className="flex items-center gap-3"><Link to={`/app/labs/${lab.id}/run`} className="btn-primary">Start lab</Link><XpTag amount={80} /></div>
+        <div className="flex items-center gap-3"><Link to={`/app/labs/${lab.id}/run`} className="btn-primary">Start lab</Link></div>
       </div></Panel>
     </>
   );
@@ -50,7 +50,7 @@ const tasks = ['Print the current directory', 'List all files, including hidden 
 
 export function LabWorkspace() {
   const nav = useNavigate();
-  const game = useGame();
+  const demo = useDemoProgress();
   const { id } = useParams();
   const lab = labs.find((l) => l.id === id) ?? labs[0];
   const [state, setState] = useState<State>('Preparing Environment');
@@ -91,7 +91,7 @@ export function LabWorkspace() {
     setLines((l) => [...l, `learner@lab:~$ ${t}`, ...out]);
   };
 
-  useEffect(() => { if (state === 'Running' && done.every(Boolean)) { setState('Completed'); game.award(80, 'Lab complete', `lab:${lab.id}`); } }, [done, state]); // eslint-disable-line
+  useEffect(() => { if (state === 'Running' && done.every(Boolean)) { setState('Completed'); demo.markDone(`lab:${lab.id}`); } }, [done, state]); // eslint-disable-line
 
   const end = () => {
     setConfirm(false); setState('Terminating');
@@ -103,6 +103,7 @@ export function LabWorkspace() {
   return (
     <>
       <h1 className="sr-only">{lab.title} — lab workspace</h1>
+      <DemoNotice />
       <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-3">
         <span className="flex items-center gap-2 text-sm font-medium">{busy && <Loader2 size={14} className="animate-spin" aria-hidden />} Status: <strong>{state}</strong></span>
         <span className="flex items-center gap-1 font-mono text-sm"><Clock size={14} aria-hidden /> {mm}:{ss}</span>

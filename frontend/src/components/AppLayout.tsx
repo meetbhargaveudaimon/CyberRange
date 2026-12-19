@@ -7,9 +7,8 @@ import {
 import ThemeSelector from './ThemeSelector';
 import GlobalSearch from './GlobalSearch';
 import { useAuth } from '../context/auth';
-import { useGame } from '../context/game';
-import { RankBadge, StreakChip, XpChip } from './game';
-import { levelFor, rankFor } from '../lib/game';
+import { useXp } from '../context/xp';
+import { HeaderXpStatus, SidebarRankCard } from './XpStatus';
 
 const groups = [
   { title: 'Learning', items: [
@@ -36,14 +35,13 @@ const groups = [
 export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
-  const game = useGame();
+  const { view: xpView, refresh } = useXp();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const isAdmin = user?.role === 'admin';
   const initial = (user?.full_name ?? '?').trim()[0]?.toUpperCase() ?? '?';
   const signOutNow = () => { logout(); navigate('/', { replace: true }); };
-  const lv = levelFor(game.xp);
-  const rank = rankFor(lv.level);
+  const retryXp = () => { void refresh(); };
 
   const nav = (isCollapsed: boolean, onNavigate?: () => void) => (
     <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Main">
@@ -81,24 +79,12 @@ export default function AppLayout() {
   );
 
 
-  const rankCard = (isCollapsed: boolean) => (
-    <Link to="/app/profile" className={`mx-3 mb-1 flex items-center gap-3 rounded-2xl border border-line bg-surface2/60 p-3 hover:border-accent/60 ${isCollapsed ? 'justify-center' : ''}`} aria-label={`Level ${lv.level} ${rank.name}, ${lv.toNext} XP to next level. Open profile`}>
-      <RankBadge xp={game.xp} size={isCollapsed ? 38 : 52} />
-      {!isCollapsed && (
-        <span className="min-w-0">
-          <span className="block font-display text-base font-bold leading-tight">{rank.name}</span>
-          <span className="block text-xs text-muted">Level {lv.level} · {lv.toNext} XP to go</span>
-        </span>
-      )}
-    </Link>
-  );
-
   return (
     <div className="flex h-full">
       {/* Desktop sidebar */}
       <aside className={`hidden shrink-0 flex-col border-r border-line bg-surface md:flex ${collapsed ? 'w-[68px]' : 'w-64'}`}>
         {collapsed ? <div className="flex justify-center py-4"><ShieldCheck className="text-accent" aria-hidden /></div> : brand}
-        {rankCard(collapsed)}
+        <SidebarRankCard view={xpView} collapsed={collapsed} onRetry={retryXp} />
         {nav(collapsed)}
       </aside>
 
@@ -110,7 +96,7 @@ export default function AppLayout() {
             <div className="flex items-center justify-between pr-3">{brand}
               <button onClick={() => setDrawer(false)} aria-label="Close menu" className="p-2"><X size={18} /></button>
             </div>
-            {rankCard(false)}
+            <SidebarRankCard view={xpView} collapsed={false} onRetry={retryXp} />
             {nav(false, () => setDrawer(false))}
           </aside>
         </div>
@@ -124,8 +110,7 @@ export default function AppLayout() {
           </button>
           <GlobalSearch />
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            <StreakChip streak={game.streak} todayXp={game.todayXp} />
-            <span className="hidden sm:inline-flex"><XpChip xp={game.xp} /></span>
+            <HeaderXpStatus view={xpView} onRetry={retryXp} />
             <ThemeSelector />
             <Link to="/app/profile" className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-sm font-bold text-white dark:text-bg" aria-label={`Profile: ${user?.full_name ?? ""}`}>
               {initial}

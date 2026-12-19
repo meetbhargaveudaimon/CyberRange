@@ -4,6 +4,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models.assessment import AssessmentStatus
+from app.schemas.xp import AssessmentXpInfo
 
 
 # -------------------------
@@ -111,6 +112,8 @@ class AssessmentResultResponse(BaseModel):
     passed: bool
     submitted_at: datetime
     answers: list[AnswerResult]
+    # Added with XP. Existing fields are unchanged.
+    xp: AssessmentXpInfo
 
 
 class AssessmentAttemptHistoryItem(BaseModel):

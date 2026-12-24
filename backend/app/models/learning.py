@@ -5,12 +5,14 @@ from datetime import datetime
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     DateTime,
     Enum,
     ForeignKey,
     Integer,
     String,
     Text,
+    UniqueConstraint,
     Uuid,
     func,
 )
@@ -21,12 +23,24 @@ from app.db.session import Base
 
 from app.models.lesson_content import LessonVariant
 from app.models.assessment import Assessment
+from app.models.curriculum import LearningPathCourse, ModuleSkill
 
 
 class LearningPathLevel(str, enum.Enum):
     BEGINNER = "beginner"
     INTERMEDIATE = "intermediate"
     ADVANCED = "advanced"
+
+
+class LearningPathKind(str, enum.Enum):
+    SPECIALISATION = "specialisation"
+    FOUNDATION = "foundation"
+
+
+class ModuleKind(str, enum.Enum):
+    CORE = "core"
+    OPTIONAL = "optional"
+    CHALLENGE = "challenge"
 
 
 class LearningPath(Base):
@@ -67,6 +81,20 @@ class LearningPath(Base):
         nullable=False,
     )
 
+    # Pathway kind decides how availability is computed (docs/curriculum/02).
+    kind: Mapped[LearningPathKind] = mapped_column(
+        Enum(
+            LearningPathKind,
+            values_callable=lambda enum_cls: [item.value for item in enum_cls],
+            native_enum=False,
+            create_constraint=True,
+            name="ck_learning_paths_kind",
+        ),
+        default=LearningPathKind.SPECIALISATION,
+        server_default="specialisation",
+        nullable=False,
+    )
+
     estimated_hours: Mapped[int] = mapped_column(
         Integer,
         default=0,
@@ -88,6 +116,13 @@ class LearningPath(Base):
     courses: Mapped[list["Course"]] = relationship(
         back_populates="learning_path",
         cascade="all, delete-orphan",
+    )
+
+    placements: Mapped[list["LearningPathCourse"]] = relationship(
+        back_populates="learning_path",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="LearningPathCourse.sequence_order",
     )
 
 
@@ -149,9 +184,28 @@ class Course(Base):
         order_by="Module.sequence_order",
     )
 
+    placements: Mapped[list["LearningPathCourse"]] = relationship(
+        back_populates="course",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
 
 class Module(Base):
     __tablename__ = "modules"
+
+    __table_args__ = (
+        # Unique within a course when set. A NULL slug never collides.
+        UniqueConstraint(
+            "course_id",
+            "slug",
+            name="uq_modules_course_slug",
+        ),
+        CheckConstraint(
+            "slug IS NULL OR slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'",
+            name="ck_modules_slug_format",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
@@ -167,6 +221,26 @@ class Module(Base):
 
     title: Mapped[str] = mapped_column(
         String(150),
+        nullable=False,
+    )
+
+    # Stable identifier for seeds and skill mapping. Nullable so existing rows
+    # stay valid; S3 fills it from an explicit title-to-slug mapping.
+    slug: Mapped[str | None] = mapped_column(
+        String(170),
+        nullable=True,
+    )
+
+    kind: Mapped[ModuleKind] = mapped_column(
+        Enum(
+            ModuleKind,
+            values_callable=lambda enum_cls: [item.value for item in enum_cls],
+            native_enum=False,
+            create_constraint=True,
+            name="ck_modules_kind",
+        ),
+        default=ModuleKind.CORE,
+        server_default="core",
         nullable=False,
     )
 
@@ -201,6 +275,12 @@ class Module(Base):
         back_populates="module",
         cascade="all, delete-orphan",
         order_by="Lesson.sequence_order",
+    )
+
+    skill_links: Mapped[list["ModuleSkill"]] = relationship(
+        back_populates="module",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
 
 

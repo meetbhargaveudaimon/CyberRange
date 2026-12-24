@@ -25,6 +25,12 @@ EXPECTED_TABLES = {
     "lesson_progress",
     "lesson_activity_progress",
     "xp_awards",
+    "skills",
+    "skill_prerequisites",
+    "module_skills",
+    "learning_path_courses",
+    "learner_profiles",
+    "learner_path_interests",
 }
 
 
